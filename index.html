@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>وكيل | نفّذ مهامك على الإنترنت</title>
+<meta name="description" content="قول اللي محتاجه، والوكيل يفتح المواقع وينفذه بدالك.">
+<style>
+:root{--bg:#0e1116;--card:#161b22;--line:#262d38;--tx:#e8ecf2;--mut:#8b95a5;--ac:#3dd6a3;--ac2:#1fa97f;--bad:#ff6b6b;--warn:#f2b84b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;line-height:1.7;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 60px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{font-size:22px;font-weight:800;letter-spacing:.2px}
+.logo b{color:var(--ac)}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
+.who img{width:30px;height:30px;border-radius:50%}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:11px 18px;font-weight:700;transition:.15s}
+.pri{background:var(--ac);color:#06281d}
+.pri:hover{background:#56e6b4}
+.pri:disabled{opacity:.5;cursor:default}
+.sec{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.sec:hover{border-color:var(--mut)}
+.dng{background:transparent;color:var(--bad);border:1px solid #5a2a2a}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:16px}
+h1{font-size:26px;margin:28px 0 6px;line-height:1.4}
+.sub{color:var(--mut);margin:0 0 18px}
+textarea,input[type=text],input[type=password]{width:100%;background:#0b0e13;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;outline:none}
+textarea{min-height:110px;resize:vertical}
+textarea:focus,input:focus{border-color:var(--ac)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:#0b0e13;border:1px solid var(--line);color:var(--mut);padding:7px 12px;border-radius:999px;font-size:13px;font-weight:500}
+.chip:hover{color:var(--tx);border-color:var(--ac)}
+.pill{display:inline-block;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.s-queued,.s-running{background:#12372c;color:var(--ac)}
+.s-waiting{background:#3b2f10;color:var(--warn)}
+.s-done{background:#12372c;color:var(--ac)}
+.s-failed{background:#3b1a1a;color:var(--bad)}
+.goal{font-size:15px;margin:10px 0 0;white-space:pre-wrap;word-break:break-word}
+.shot{width:100%;border-radius:12px;border:1px solid var(--line);margin-top:14px;display:block;background:#000}
+.steps{list-style:none;margin:14px 0 0;padding:0;max-height:240px;overflow:auto;font-size:13.5px}
+.steps li{padding:6px 0;border-bottom:1px dashed var(--line);color:var(--mut)}
+.steps li:last-child{color:var(--tx);border-bottom:0}
+.ask{border:1px solid var(--warn);background:#1d1a10}
+.ask p{margin:0 0 10px;font-weight:600;white-space:pre-wrap;word-break:break-word}
+.lock{font-size:12px;color:var(--mut);margin-top:8px}
+.res{white-space:pre-wrap;word-break:break-word}
+.err{color:var(--bad);font-size:14px;margin-top:10px}
+.note{color:var(--mut);font-size:12.5px;margin-top:22px;text-align:center}
+.hide{display:none!important}
+.dots::after{content:"";display:inline-block;width:1.2em;text-align:right;animation:d 1.2s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media(prefers-reduced-motion:reduce){.dots::after{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">وكيل<b>.</b></div>
+  <div class="who hide" id="who"><img id="av" alt=""><span id="nm"></span><button class="sec" id="out" style="padding:6px 12px;font-size:12px">خروج</button></div>
+</header>
+
+<section id="login">
+  <h1>قول اللي محتاجه، وأنا أنفّذه.</h1>
+  <p class="sub">الوكيل بيفتح المواقع بنفسه، يملأ البيانات ويكمّل الخطوات بدالك. وبيسألك قبل أي خطوة مهمة.</p>
+  <div class="card">
+    <button class="pri" id="gbtn">دخول بحساب Google</button>
+    <div class="err hide" id="lerr"></div>
+    <div class="lock">الدخول بس عشان نحدد عدد المهام اليومية ونحمي الخدمة من الإساءة.</div>
+  </div>
+</section>
+
+<section id="app" class="hide">
+  <div id="compose">
+    <h1>عايز تنفّذ إيه؟</h1>
+    <p class="sub">اكتب الطلب بالتفصيل، واذكر الموقع لو تعرفه.</p>
+    <div class="card">
+      <textarea id="goal" maxlength="1000" placeholder="مثال: افتح the-internet.herokuapp.com واكتب لي عنوان الصفحة وأول ٣ روابط فيها"></textarea>
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <button class="pri" id="go">نفّذ</button>
+        <span class="lock" id="cnt">٥ مهام في اليوم</span>
+      </div>
+      <div class="err hide" id="cerr"></div>
+    </div>
+  </div>
+
+  <div id="task" class="hide">
+    <div class="card">
+      <div class="row" style="margin:0;justify-content:space-between">
+        <span class="pill" id="st"></span>
+        <button class="dng" id="stop" style="padding:7px 14px;font-size:13px">إيقاف</button>
+      </div>
+      <p class="goal" id="tg"></p>
+      <img class="shot hide" id="shot" alt="شاشة المتصفح الحالية">
+      <ul class="steps" id="steps"></ul>
+    </div>
+
+    <div class="card ask hide" id="ask">
+      <p id="ap"></p>
+      <div id="a-text" class="hide">
+        <input type="text" id="at" maxlength="300" autocomplete="off">
+        <div class="row"><button class="pri" id="as">إرسال</button></div>
+      </div>
+      <div id="a-pass" class="hide">
+        <input type="password" id="ap2" maxlength="120" autocomplete="off">
+        <div class="row"><button class="pri" id="ps">إرسال بشكل آمن</button></div>
+        <div class="lock">كلمة السر بتتشفّر في جهازك قبل ما تتبعت، والذكاء الاصطناعي ما بيشوفهاش أبدًا.</div>
+      </div>
+      <div id="a-conf" class="hide">
+        <div class="row"><button class="pri" id="cy">أوافق، كمّل</button><button class="sec" id="cn">لأ</button></div>
+      </div>
+    </div>
+
+    <div class="card hide" id="resc">
+      <div class="res" id="res"></div>
+      <div class="row"><button class="pri" id="again">مهمة جديدة</button></div>
+    </div>
+  </div>
+</section>
+
+<div class="note">الوكيل ما بيدفعش ولا بيدخل بيانات كروت. ولو الموقع طلب كابتشا بيوقف ويقولك.</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, collection, addDoc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBaXeRFb8r70P8YsDzOTneekTGL0ynCp5c",
+  authDomain: "boda-ai-5c612.firebaseapp.com",
+  projectId: "boda-ai-5c612",
+  storageBucket: "boda-ai-5c612.firebasestorage.app",
+  messagingSenderId: "45812650392",
+  appId: "1:45812650392:web:7ddc700b74003bc833dbed"
+};
+// رابط الـ Worker (هنعمله في الخطوة الجاية)
+const GATE_URL = "https://agent-gate.bc11.workers.dev/";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("hide", !on);
+const STATUS = { queued: "في الانتظار", running: "شغّال", waiting: "مستنيك", done: "خلصت", failed: "ما تمّتش" };
+let me = null, unsub = null, curId = null, curTask = null;
+
+const SAMPLES = [
+  "افتح the-internet.herokuapp.com واكتب لي عنوان الصفحة وأول ٣ روابط فيها",
+  "ادخل على the-internet.herokuapp.com/login وسجّل دخول وقولي الرسالة اللي بتظهر",
+  "افتح ar.wikipedia.org وقولي أول فقرة في مقال القاهرة"
+];
+SAMPLES.forEach((t) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = t.length > 38 ? t.slice(0, 38) + "…" : t; b.onclick = () => { $("goal").value = t; $("goal").focus(); }; $("chips").appendChild(b); });
+
+// ---------- الدخول ----------
+$("gbtn").onclick = async () => {
+  show("lerr", false);
+  const p = new GoogleAuthProvider();
+  try { await signInWithPopup(auth, p); }
+  catch (e) {
+    if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) { try { await signInWithRedirect(auth, p); return; } catch (e2) { e = e2; } }
+    if (e && e.code === "auth/popup-closed-by-user") return;
+    $("lerr").textContent = e && e.code === "auth/unauthorized-domain" ? "الدومين ده لسه ما اتضافش في Firebase (Authorized domains)." : "ما قدرناش نسجّلك، جرّب تاني.";
+    show("lerr", true);
+  }
+};
+getRedirectResult(auth).catch(() => {});
+$("out").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, (u) => {
+  me = u;
+  show("login", !u); show("app", !!u); show("who", !!u);
+  if (u) {
+    $("nm").textContent = u.displayName || u.email || "";
+    if (u.photoURL) $("av").src = u.photoURL; else $("av").classList.add("hide");
+    let last = null; try { last = localStorage.getItem("ag_last_" + u.uid); } catch (e) {}
+    if (last && !curId) watch(last, true);
+  } else { if (unsub) unsub(); curId = null; }
+});
+
+// ---------- إنشاء مهمة ----------
+$("go").onclick = async () => {
+  const goal = $("goal").value.trim();
+  show("cerr", false);
+  if (goal.length < 8) { $("cerr").textContent = "اكتب طلبك بتفصيل أكتر شوية."; show("cerr", true); return; }
+  $("go").disabled = true;
+  try {
+    const ref = await addDoc(collection(db, "tasks"), { uid: me.uid, goal, status: "queued", createdAt: serverTimestamp() });
+    const token = await me.getIdToken();
+    const r = await fetch(GATE_URL, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ taskId: ref.id }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.err || "تعذّر التشغيل.");
+    $("goal").value = "";
+    watch(ref.id);
+  } catch (e) {
+    $("cerr").textContent = (e && e.message && !/permission|network|fetch/i.test(e.message)) ? e.message : "حصلت مشكلة، جرّب تاني بعد شوية.";
+    show("cerr", true);
+  } finally { $("go").disabled = false; }
+};
+
+// ---------- متابعة المهمة ----------
+function watch(id, silent) {
+  if (unsub) unsub();
+  curId = id; curTask = null;
+  try { localStorage.setItem("ag_last_" + me.uid, id); } catch (e) {}
+  unsub = onSnapshot(doc(db, "tasks", id), (s) => {
+    if (!s.exists()) { if (silent) reset(); return; }
+    curTask = s.data(); draw(curTask);
+  }, () => { if (silent) reset(); });
+}
+function reset() {
+  if (unsub) unsub(); unsub = null; curId = null; curTask = null;
+  try { localStorage.removeItem("ag_last_" + me.uid); } catch (e) {}
+  show("task", false); show("compose", true);
+}
+$("again").onclick = reset;
+
+let lastAsk = "";
+function draw(t) {
+  show("compose", false); show("task", true);
+  const st = t.status || "queued";
+  const pill = $("st"); pill.className = "pill s-" + st; pill.textContent = STATUS[st] || st;
+  if (st === "queued" || st === "running") pill.classList.add("dots");
+  $("tg").textContent = t.goal || "";
+  const fin = st === "done" || st === "failed";
+  show("stop", !fin);
+  if (t.shot) { $("shot").src = "data:image/jpeg;base64," + t.shot; show("shot", true); } else show("shot", false);
+  const ul = $("steps"); ul.innerHTML = "";
+  (t.steps || []).slice(-30).forEach((x) => { const li = document.createElement("li"); li.textContent = x.s; ul.appendChild(li); });
+  ul.scrollTop = ul.scrollHeight;
+
+  const p = t.pending;
+  show("ask", !!p && st === "waiting");
+  if (p && st === "waiting") {
+    $("ap").textContent = p.prompt || "";
+    show("a-text", p.kind === "text"); show("a-pass", p.kind === "password"); show("a-conf", p.kind === "confirm");
+    if (lastAsk !== p.id) { lastAsk = p.id; $("at").value = ""; $("ap2").value = ""; setTimeout(() => { const f = p.kind === "text" ? $("at") : p.kind === "password" ? $("ap2") : null; if (f) f.focus(); }, 50); }
+  }
+  show("resc", fin);
+  if (fin) $("res").textContent = t.result || (st === "done" ? "تمّت المهمة." : "المهمة ما كملتش.");
+}
+
+const reply = (rid, data) => setDoc(doc(db, "tasks", curId, "replies", rid), Object.assign({ at: Date.now() }, data));
+$("stop").onclick = async () => { if (!curId) return; $("stop").disabled = true; try { await reply("stop", { value: "1" }); } catch (e) {} setTimeout(() => { $("stop").disabled = false; }, 4000); };
+$("as").onclick = async () => { const p = curTask && curTask.pending; const v = $("at").value.trim(); if (!p || !v) return; $("as").disabled = true; try { await reply(p.id, { value: v }); } finally { $("as").disabled = false; } };
+$("at").onkeydown = (e) => { if (e.key === "Enter") $("as").click(); };
+$("cy").onclick = async () => { const p = curTask && curTask.pending; if (p) await reply(p.id, { value: "yes" }); };
+$("cn").onclick = async () => { const p = curTask && curTask.pending; if (p) await reply(p.id, { value: "no" }); };
+
+// ---------- كلمة السر: تشفير RSA في الجهاز ----------
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const toB64 = (buf) => { let s = ""; new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b))); return btoa(s); };
+$("ps").onclick = async () => {
+  const p = curTask && curTask.pending; const pub = curTask && curTask.pub; const f = $("ap2");
+  if (!p || !pub || !f.value) return;
+  $("ps").disabled = true;
+  try {
+    const key = await crypto.subtle.importKey("spki", b64(pub), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
+    const enc = await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, new TextEncoder().encode(f.value));
+    f.value = "";
+    await reply(p.id, { value: toB64(enc) });
+  } catch (e) { alert("تعذّر إرسال كلمة السر، جرّب تاني."); }
+  finally { $("ps").disabled = false; f.value = ""; }
+};
+</script>
+</body>
+</html>
