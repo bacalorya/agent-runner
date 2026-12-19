@@ -76,16 +76,31 @@ const SYS = `إنت وكيل بينفّذ مهمة على الويب نيابة 
 القرارات مبنية على قايمة العناصر المرقمة اللي بتتبعت لك كل خطوة.`;
 
 export async function groq(messages) {
-  for (let i = 0; i < 4; i++) {
-    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST', headers: { authorization: 'Bearer ' + process.env.GROQ_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, messages, tools: TOOLS, tool_choice: 'required', temperature: 0.2, max_tokens: 700 }),
-    });
-    if (r.status === 429 || r.status >= 500) { await new Promise(s => setTimeout(s, Math.min(15000, 2000 * (i + 1) * (i + 1)))); continue; }
-    if (!r.ok) throw new Error('llm ' + r.status);
+  const nap = (ms) => new Promise(s => setTimeout(s, ms));
+  let bad = 0;
+  for (let i = 0; i < 7; i++) {
+    let r;
+    try {
+      r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', headers: { authorization: 'Bearer ' + process.env.GROQ_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, messages, tools: TOOLS, tool_choice: 'required', temperature: 0.2, max_tokens: 700 }),
+      });
+    } catch { await nap(2000 * (i + 1)); continue; }
+    if (r.status === 429 || r.status >= 500) {
+      const ra = Number(r.headers.get('retry-after')) || 0;
+      console.log('groq', r.status, 'retry', i + 1);
+      await nap(Math.min(30000, Math.max(ra * 1000, 3000 * (i + 1)))); continue;
+    }
+    if (!r.ok) {
+      // غالبًا النموذج فشل في تنسيق الخطوة: نعيد المحاولة، ولو استمر نتخطى الخطوة بدل ما نوقف المهمة
+      let why = ''; try { why = String((await r.text()) || '').slice(0, 200).replace(/\s+/g, ' '); } catch { }
+      console.log('groq', r.status, why);
+      if (++bad <= 2) { await nap(1500); continue; }
+      return { name: 'wait', args: { seconds: 1 } };
+    }
     const j = await r.json();
     const tc = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.tool_calls;
-    if (!tc || !tc[0]) return { name: 'finish', args: { success: false, summary: 'النموذج ما رجّعش خطوة صالحة.' } };
+    if (!tc || !tc[0]) { if (++bad <= 2) { await nap(1000); continue; } return { name: 'wait', args: { seconds: 1 } }; }
     let args = {}; try { args = JSON.parse(tc[0].function.arguments || '{}'); } catch { }
     return { name: tc[0].function.name, args };
   }
@@ -234,7 +249,7 @@ export async function runTask({ db, llm = groq, taskId, uid, launch, allowLocal 
     return outcome.ok ? 'done' : 'failed';
   } catch (e) {
     console.log('خطأ:', String(e.message || e).split('\n')[0]);
-    await db.patch(taskId, { status: 'failed', result: 'حصل خطأ غير متوقع.', pending: DEL, pub: DEL }).catch(() => { });
+    await db.patch(taskId, { status: 'failed', result: 'حصل خطأ غير متوقع (' + String(e.message || e).split('\n')[0].slice(0, 80) + ').', pending: DEL, pub: DEL, finishedAt: Date.now() }).catch(() => { });
     return 'failed';
   } finally { await browser.close().catch(() => { }); }
 }
