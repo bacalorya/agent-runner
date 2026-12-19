@@ -39,10 +39,17 @@ textarea:focus,input:focus{border-color:var(--ac)}
 .s-done{background:#12372c;color:var(--ac)}
 .s-failed{background:#3b1a1a;color:var(--bad)}
 .goal{font-size:15px;margin:10px 0 0;white-space:pre-wrap;word-break:break-word}
-.shot{width:100%;border-radius:12px;border:1px solid var(--line);margin-top:14px;display:block;background:#000}
-.steps{list-style:none;margin:14px 0 0;padding:0;max-height:240px;overflow:auto;font-size:13.5px}
-.steps li{padding:6px 0;border-bottom:1px dashed var(--line);color:var(--mut)}
-.steps li:last-child{color:var(--tx);border-bottom:0}
+.frame{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0b0e13}
+.frame .bar{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);background:#11161d}
+.frame .bar i{width:9px;height:9px;border-radius:50%;background:#2a323e;display:block}
+.view{position:relative;aspect-ratio:900/650;background:#0b0e13}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.view .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px}
+.steps{list-style:none;margin:16px 0 0;padding:0;max-height:260px;overflow:auto;font-size:14px}
+.steps li{position:relative;padding:5px 22px 5px 0;color:var(--mut)}
+.steps li::before{content:"";position:absolute;right:4px;top:13px;width:7px;height:7px;border-radius:50%;background:var(--line)}
+.steps li:last-child{color:var(--tx)}
+.steps li:last-child::before{background:var(--ac)}
 .ask{border:1px solid var(--warn);background:#1d1a10}
 .ask p{margin:0 0 10px;font-weight:600;white-space:pre-wrap;word-break:break-word}
 .lock{font-size:12px;color:var(--mut);margin-top:8px}
@@ -50,9 +57,9 @@ textarea:focus,input:focus{border-color:var(--ac)}
 .err{color:var(--bad);font-size:14px;margin-top:10px}
 .note{color:var(--mut);font-size:12.5px;margin-top:22px;text-align:center}
 .hide{display:none!important}
-.dots::after{content:"";display:inline-block;width:1.2em;text-align:right;animation:d 1.2s steps(4) infinite}
-@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-@media(prefers-reduced-motion:reduce){.dots::after{animation:none}}
+.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-left:8px;vertical-align:middle;animation:p 1.8s ease-in-out infinite}
+@keyframes p{0%,100%{opacity:.35}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.live::before{animation:none}}
 </style>
 </head>
 <body>
@@ -94,7 +101,10 @@ textarea:focus,input:focus{border-color:var(--ac)}
         <button class="dng" id="stop" style="padding:7px 14px;font-size:13px">إيقاف</button>
       </div>
       <p class="goal" id="tg"></p>
-      <img class="shot hide" id="shot" alt="شاشة المتصفح الحالية">
+      <div class="frame">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <div class="view"><div class="ph" id="ph">بنجهّز المتصفح</div><img id="shot" alt="شاشة المتصفح الحالية" class="hide"></div>
+      </div>
       <ul class="steps" id="steps"></ul>
     </div>
 
@@ -137,7 +147,7 @@ const firebaseConfig = {
   messagingSenderId: "45812650392",
   appId: "1:45812650392:web:7ddc700b74003bc833dbed"
 };
-// رابط الـ Worker (هنعمله في الخطوة الجاية)
+// رابط الـ Worker
 const GATE_URL = "https://agent-gate.bc11.workers.dev/";
 
 const app = initializeApp(firebaseConfig);
@@ -202,9 +212,10 @@ $("go").onclick = async () => {
 };
 
 // ---------- متابعة المهمة ----------
+let lastAsk = "", lastShot = "";
 function watch(id, silent) {
   if (unsub) unsub();
-  curId = id; curTask = null;
+  curId = id; curTask = null; lastShot = ""; show("shot", false); show("ph", true);
   try { localStorage.setItem("ag_last_" + me.uid, id); } catch (e) {}
   unsub = onSnapshot(doc(db, "tasks", id), (s) => {
     if (!s.exists()) { if (silent) reset(); return; }
@@ -218,19 +229,28 @@ function reset() {
 }
 $("again").onclick = reset;
 
-let lastAsk = "";
 function draw(t) {
   show("compose", false); show("task", true);
   const st = t.status || "queued";
   const pill = $("st"); pill.className = "pill s-" + st; pill.textContent = STATUS[st] || st;
-  if (st === "queued" || st === "running") pill.classList.add("dots");
+  if (st === "queued" || st === "running") pill.classList.add("live");
   $("tg").textContent = t.goal || "";
   const fin = st === "done" || st === "failed";
   show("stop", !fin);
-  if (t.shot) { $("shot").src = "data:image/jpeg;base64," + t.shot; show("shot", true); } else show("shot", false);
-  const ul = $("steps"); ul.innerHTML = "";
-  (t.steps || []).slice(-30).forEach((x) => { const li = document.createElement("li"); li.textContent = x.s; ul.appendChild(li); });
-  ul.scrollTop = ul.scrollHeight;
+  if (t.shot && t.shot !== lastShot) {
+    lastShot = t.shot;
+    const im = new Image();
+    im.onload = () => { $("shot").src = im.src; show("shot", true); show("ph", false); };
+    im.src = "data:image/jpeg;base64," + t.shot;
+  }
+  const ul = $("steps"), arr = (t.steps || []).slice(-30);
+  if (ul.dataset.n !== String(arr.length) || ul.dataset.id !== curId) {
+    const near = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 40;
+    ul.innerHTML = "";
+    arr.forEach((x) => { const li = document.createElement("li"); li.textContent = x.s; ul.appendChild(li); });
+    ul.dataset.n = String(arr.length); ul.dataset.id = curId;
+    if (near || arr.length < 3) ul.scrollTop = ul.scrollHeight;
+  }
 
   const p = t.pending;
   show("ask", !!p && st === "waiting");
