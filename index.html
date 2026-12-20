@@ -506,10 +506,19 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.err || "حصلت مشكلة، جرّب تاني بعد شوية.");
   return j;
 }
+let lastWarm = 0;
+function warmUp() {
+  if (!me || Date.now() - lastWarm < 4 * 60e3) return;
+  try { const t = Number(localStorage.getItem("ag_warm_" + me.uid)) || 0; if (Date.now() - t < 4 * 60e3) return; localStorage.setItem("ag_warm_" + me.uid, String(Date.now())); } catch (e) { if (Date.now() - lastWarm < 4 * 60e3) return; }
+  lastWarm = Date.now();
+  api("", { warm: true }).catch(() => { lastWarm = 0; });
+}
+$("inp").addEventListener("focus", warmUp);
+$("inp").addEventListener("input", warmUp);
 async function send() {
   const text = $("inp").value.trim();
   if (!text || busy || !me) return;
-  busy = true; err(""); $("send").disabled = true;
+  busy = true; err(""); $("send").disabled = true; warmUp();
   $("send").classList.remove("go"); void $("send").offsetWidth; $("send").classList.add("go");
   $("inp").value = ""; fit();
   const at = Date.now();
