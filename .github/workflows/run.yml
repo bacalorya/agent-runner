@@ -1,10 +1,12 @@
 name: run-agent
+run-name: agent ${{ github.event.inputs.uid }}
 on:
   workflow_dispatch:
     inputs:
       task_id:
-        description: task id
-        required: true
+        description: task id (فاضي = تسخين بس)
+        required: false
+        default: ''
       uid:
         description: user id
         required: true
@@ -18,7 +20,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
