@@ -153,6 +153,14 @@ export function realDb() {
       const ref = fs.collection('quota').doc(uid + '_' + new Date().toISOString().slice(0, 10));
       return fs.runTransaction(async (t) => { const d = await t.get(ref); const n = (d.exists ? d.data().n : 0) + 1; if (n > limit) return false; t.set(ref, { n, uid }); return true; });
     },
+    // للمتصفح المسخّن: أقدم مهمة مستنية للمستخدم، ومراقبة لحظية للمهام الجديدة
+    async nextQueued(uid) {
+      const q = await fs.collection('tasks').where('uid', '==', uid).where('status', '==', 'queued').limit(5).get();
+      if (q.empty) return null;
+      const rows = q.docs.map((d) => ({ id: d.id, t: (d.data().createdAt && d.data().createdAt.toMillis) ? d.data().createdAt.toMillis() : 0 })).sort((a, b) => a.t - b.t);
+      return rows[0].id;
+    },
+    watchQueued(uid, cb) { return fs.collection('tasks').where('uid', '==', uid).where('status', '==', 'queued').onSnapshot((s) => cb(s.size), () => { }); },
     // نتيجة المهمة تتكتب في المحادثة عشان الذاكرة تفتكرها
     async chatMsg(uid, text, taskId) { await fs.collection('chats').doc(uid).collection('msgs').add({ role: 'assistant', kind: 'result', text: String(text).slice(0, 3000), at: Date.now(), taskId }); },
     del: FV.delete(),
@@ -177,9 +185,9 @@ export async function runTask({ db, llm = groq, taskId, uid, launch, allowLocal 
 
   const started = Date.now();
   const browser = await launch();
-  let page;
+  let page, ctx;
   try {
-    const ctx = await browser.newContext({ viewport: { width: 900, height: 650 }, locale: 'ar-EG', userAgent: undefined });
+    ctx = await browser.newContext({ viewport: { width: 900, height: 650 }, locale: 'ar-EG', userAgent: undefined });
     await ctx.route('**/*', async (route) => {
       const rq = route.request();
       try {
@@ -295,16 +303,33 @@ export async function runTask({ db, llm = groq, taskId, uid, launch, allowLocal 
     await db.patch(taskId, { status: 'failed', result: em, pending: DEL, pub: DEL, finishedAt: Date.now() }).catch(() => { });
     await note(false, em);
     return 'failed';
-  } finally { await browser.close().catch(() => { }); }
+  } finally { try { if (ctx) await ctx.close(); } catch { } await browser.close().catch(() => { }); }
+}
+
+// ---------- المتصفح المسخّن: متصفح واحد يفضل شغال ويخدم مهام المستخدم واحدة ورا التانية ----------
+export async function serve({ db, uid, owner = false, launch, first = '', llm = groq, idleMs = (owner ? 8 : 4) * 60e3, takeMs = 12 * 60e3, allowLocal = false, limits = LIMITS }) {
+  const T0 = Date.now(); let idleSince = Date.now(), ran = 0, ping = null;
+  const unsub = db.watchQueued ? db.watchQueued(uid, (n) => { if (n && ping) ping(); }) : null;
+  const waitPing = (ms) => new Promise((r) => { const t = setTimeout(r, ms); ping = () => { clearTimeout(t); r(); }; });
+  const one = async (id) => { const out = await runTask({ db, llm, taskId: id, uid, launch, allowLocal, limits: owner ? { ...limits, steps: Math.max(limits.steps, 60) } : limits, allowUnlimited: owner }); console.log('مهمة', id, '=>', out); if (out !== 'rejected') { ran++; idleSince = Date.now(); } return out; };
+  try {
+    if (first) { const out = await one(first); if (out === 'rejected' && !ran) { console.log('مفيش مهمة تتنفذ، وقفت.'); return { ran }; } }
+    while (Date.now() - T0 < takeMs && Date.now() - idleSince < idleMs) {
+      const id = await db.nextQueued(uid);
+      if (id) { await one(id); continue; }
+      await waitPing(Math.min(5000, Math.max(500, idleMs - (Date.now() - idleSince))));
+    }
+  } finally { try { unsub && unsub(); } catch { } }
+  console.log('خلّص التسخين. عدد المهام:', ran);
+  return { ran };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { chromium } = require('playwright-core');
-  const out = await runTask({
-    db: realDb(), taskId: process.env.TASK_ID, uid: process.env.TASK_UID,
-    allowUnlimited: process.env.TASK_OWNER === '1',
-    limits: process.env.TASK_OWNER === '1' ? { ...LIMITS, steps: 60 } : LIMITS,
-    launch: () => chromium.launch({ headless: true, channel: process.env.CI ? 'chrome' : undefined, args: ['--no-sandbox'] }),
-  });
-  console.log('النتيجة:', out); process.exit(0);
+  const shared = await chromium.launch({ headless: true, channel: process.env.CI ? 'chrome' : undefined, args: ['--no-sandbox'] });
+  const launch = async () => ({ newContext: (o) => shared.newContext(o), close: async () => { } });
+  try {
+    await serve({ db: realDb(), uid: process.env.TASK_UID, owner: process.env.TASK_OWNER === '1', launch, first: process.env.TASK_ID || '' });
+  } finally { await shared.close().catch(() => { }); }
+  process.exit(0);
 }
