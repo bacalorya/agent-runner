@@ -8,6 +8,10 @@ on:
       uid:
         description: user id
         required: true
+      owner:
+        description: owner flag
+        required: false
+        default: '0'
 concurrency:
   group: agent-${{ github.event.inputs.uid }}
   cancel-in-progress: false
@@ -20,11 +24,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
       - run: npm install --no-audit --no-fund
       - name: run
         run: node agent.mjs
         env:
           TASK_ID: ${{ github.event.inputs.task_id }}
           TASK_UID: ${{ github.event.inputs.uid }}
+          TASK_OWNER: ${{ github.event.inputs.owner }}
           GROQ_KEY: ${{ secrets.GROQ_KEY }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          OPENROUTER_KEY: ${{ secrets.OPENROUTER_KEY }}
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
